@@ -15,6 +15,8 @@ import {
   opPostPrecedentComment,
 } from './service.js';
 import { checkWorkItem, precedentCommentAdf } from './core/index.js';
+import { saveAnalysis, loadAnalysis } from './cache.js';
+import { previewIssueCheck } from './fast.js';
 
 function cloudIdFrom(context = {}) {
   if (context.cloudId) return context.cloudId;
@@ -45,6 +47,15 @@ async function spaceKeyFor(projectKey) {
   }
 }
 
+// Cache writes are best-effort: a storage hiccup must never fail the scan the user is waiting for.
+async function remember(ids, serialised) {
+  try {
+    await saveAnalysis(kvs, ids, serialised);
+  } catch (e) {
+    console.warn('[precedent] cache write skipped', e?.message || e);
+  }
+}
+
 // ---------- UI resolvers ---------------------------------------------------------------
 // Named makeResolver export: Forge webpack wraps @forge/resolver as a CJS namespace
 // { default, makeResolver } and a default import used as a constructor throws
@@ -54,7 +65,33 @@ export const handler = makeResolver({
     const projectKey = resolveProjectKey({ projectKey: payload?.projectKey || context?.extension?.project?.key });
     const spaceKey = await spaceKeyFor(projectKey);
     const analysis = await analyseProject(forgeClient(), { projectKey, spaceKey, cloudId: cloudIdFrom(context), siteUrl: context?.siteUrl || '' });
-    return { projectKey, spaceKey, ...serialise(analysis) };
+    const out = serialise(analysis);
+    await remember({ accountId: context?.accountId, projectKey, spaceKey }, out);
+    return { projectKey, spaceKey, ...out };
+  },
+
+  // Fast paths for progressive rendering. Both only replay or re-run existing engine functions.
+  getCachedProject: async ({ payload, context }) => {
+    const projectKey = resolveProjectKey({ projectKey: payload?.projectKey || context?.extension?.project?.key });
+    const spaceKey = await spaceKeyFor(projectKey);
+    const hit = await loadAnalysis(kvs, { accountId: context?.accountId, projectKey, spaceKey });
+    return hit ? { projectKey, spaceKey, ...hit.analysis, cachedAt: hit.savedAt } : null;
+  },
+
+  getCachedIssueCheck: async ({ payload, context }) => {
+    const issueKey = resolveIssueKey({ issueKey: payload?.issueKey || context?.extension?.issue?.key });
+    const projectKey = resolveProjectKey({ issueKey });
+    const spaceKey = await spaceKeyFor(projectKey);
+    const hit = await loadAnalysis(kvs, { accountId: context?.accountId, projectKey, spaceKey });
+    if (!hit || !hit.analysis.issues?.some((i) => i.key === issueKey)) return null;
+    return { ...checkWorkItem(hit.analysis, issueKey), health: hit.analysis.health, projectKey, cachedAt: hit.savedAt };
+  },
+
+  getIssuePreview: async ({ payload, context }) => {
+    const issueKey = resolveIssueKey({ issueKey: payload?.issueKey || context?.extension?.issue?.key });
+    const projectKey = resolveProjectKey({ issueKey });
+    const spaceKey = await spaceKeyFor(projectKey);
+    return { ...(await previewIssueCheck(forgeClient(), { issueKey, spaceKey, cloudId: cloudIdFrom(context), siteUrl: context?.siteUrl || '' })), projectKey };
   },
 
   getIssueCheck: async ({ payload, context }) => {
@@ -62,7 +99,8 @@ export const handler = makeResolver({
     const projectKey = resolveProjectKey({ issueKey });
     const spaceKey = await spaceKeyFor(projectKey);
     const analysis = await analyseProject(forgeClient(), { projectKey, spaceKey, cloudId: cloudIdFrom(context), siteUrl: context?.siteUrl || '' });
-    return { ...checkWorkItem(analysis, issueKey), health: analysis.health, commentPreview: precedentCommentAdf(analysis, issueKey) };
+    await remember({ accountId: context?.accountId, projectKey, spaceKey }, serialise(analysis));
+    return { ...checkWorkItem(analysis, issueKey), health: analysis.health, projectKey, commentPreview: precedentCommentAdf(analysis, issueKey) };
   },
 
   postComment: async ({ payload, context }) => {
