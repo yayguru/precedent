@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import ForgeReconciler, {
-  Badge, Box, Button, DynamicTable, EmptyState, ErrorMessage, Heading, HelperMessage, Inline, Label, Link, List, ListItem, LoadingButton, ProgressBar, SectionMessage, Spinner, Stack, Tabs, Tab, TabList, TabPanel, Tag, TagGroup, Text, Textfield, ValidMessage, useProductContext, xcss,
+  Badge, Box, Button, DynamicTable, EmptyState, Heading, Icon, Inline, Label, Link, List, ListItem, LoadingButton, ProgressBar, RadioGroup, SectionMessage, Spinner, Stack, Tabs, Tab, TabList, TabPanel, Tag, TagGroup, Text, Textfield, useProductContext, xcss,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import { DecisionRef, ErrorBoundary, EvidenceQuote, RefreshNote, ScoreReadout, SECTION_APPEARANCE, SeverityLozenge, StatusLozenge, TYPE_LABEL } from './shared';
@@ -62,59 +62,104 @@ const ProjectSkeleton = ({ projectKey, seconds }) => (
 const SPACE_KEY_RE = /^[A-Z0-9~][A-Z0-9_~]{0,254}$/i;
 const settingsStyle = xcss({ maxWidth: '640px', paddingBlockStart: 'space.200' });
 
+// Every user-facing settings sentence is a complete literal, rendered as one Text node. Nothing is
+// sliced, joined or templated around the product name.
+const SETTINGS_TEXT = {
+  help: 'The key is the part of the space URL after /wiki/spaces/, for example ENG.',
+  helpSite: 'Precedent will search every space you can read for decision pages.',
+  badFormat: 'Not a valid space key: use letters, numbers, underscores or ~, no spaces or dashes.',
+  checking: 'Checking that this space exists…',
+  savedSite: 'Saved. Precedent now searches the whole site and is re-scanning.',
+  saveFailed: 'Not saved. ',
+  currentSite: 'Precedent currently searches the whole site for decisions.',
+};
+const SPACE_TEXT = {
+  notFound: (k) => 'No Confluence space ' + k + ' that you can see. Check the key in the space URL.',
+  found: (k, n) => (typeof n === 'number' ? 'Space ' + k + ' found, with ' + n + (n === 1 ? ' decision page' : ' decision pages') + ' Precedent can read.' : 'Space ' + k + ' found.'),
+  saved: (k) => 'Saved. Precedent now reads decisions from space ' + k + ' and is re-scanning.',
+  current: (k) => 'Precedent currently reads decisions from Confluence space ' + k + '.',
+};
+const MSG_TONE = {
+  help: { glyph: 'info', icon: 'color.icon.subtle', text: 'color.text.subtle' },
+  busy: { glyph: 'info', icon: 'color.icon.subtle', text: 'color.text.subtle' },
+  error: { glyph: 'error', icon: 'color.icon.danger', text: 'color.text.danger' },
+  valid: { glyph: 'check-circle', icon: 'color.icon.success', text: 'color.text.success' },
+};
+// Reserved for up to two lines, so a message appearing never moves the controls under the pointer.
+const messageSlotStyle = xcss({ minHeight: '44px', paddingBlockStart: 'space.050' });
+const SOURCE_OPTIONS = [
+  { label: 'One Confluence space', value: 'space' },
+  { label: 'The whole site', value: 'site' },
+];
+
 const SettingsPanel = ({ projectKey, onSaved }) => {
-  const [saved, setSaved] = useState(null); // stored value; '' = whole site
-  const [form, setForm] = useState({ draft: '', touched: false, status: 'idle', message: '', check: null, checking: false });
-  const { draft, touched, status, message, check, checking } = form;
-  const patch = (p) => setForm((f) => ({ ...f, ...p }));
+  // One state object: one render per event. `fieldEpoch` is the only thing that resets the text field,
+  // and it only changes after a successful load or save, never while the user is typing.
+  const [st, setSt] = useState({
+    saved: null, // stored value; '' = whole site
+    mode: 'space',
+    draft: '',
+    fieldEpoch: 0,
+    check: null, // last checkSpace answer, tagged with its spaceKey
+    checkingKey: null,
+    status: 'idle', // idle | saving | saved | error
+    message: '',
+  });
+  const patch = (p) => setSt((v) => ({ ...v, ...p }));
+  const { saved, mode, draft, fieldEpoch, check, checkingKey, status, message } = st;
 
   useEffect(() => {
     if (!projectKey) return;
     invoke('getSettings', { projectKey })
       .then((/** @type {any} */ r) => {
-        setSaved(r?.spaceKey || '');
-        patch({ draft: r?.spaceKey || '' });
+        const k = r?.spaceKey || '';
+        setSt((v) => ({ ...v, saved: k, mode: k ? 'space' : 'site', draft: k, fieldEpoch: v.fieldEpoch + 1 }));
       })
-      .catch((e) => {
-        setSaved('');
-        patch({ status: 'error', message: e.message || String(e) });
-      });
+      .catch((e) => patch({ saved: '', mode: 'site', status: 'error', message: e.message || String(e) }));
   }, [projectKey]);
 
   const value = draft.trim().toUpperCase();
   const badFormat = value !== '' && !SPACE_KEY_RE.test(value);
-  const notFound = !badFormat && check && check.spaceKey === value && check.exists === false;
-  const dirty = saved !== null && value !== saved;
+  const checkFor = check && check.spaceKey === value ? check : null;
+  const checking = checkingKey !== null && checkingKey === value;
+  const target = mode === 'site' ? '' : value;
+  const dirty = saved !== null && target !== saved;
+  const blocked = mode === 'space' && (value === '' || badFormat || (checkFor && checkFor.exists === false));
 
-  // Existence check against Confluence (as the current user). Runs on blur and before saving.
+  // Existence check as the current user (read-only checkSpace resolver).
   const verify = async (key) => {
     if (!key || !SPACE_KEY_RE.test(key)) return null;
-    patch({ checking: true });
+    patch({ checkingKey: key });
     try {
       /** @type {any} */
       const r = await invoke('checkSpace', { spaceKey: key });
-      patch({ check: r, checking: false });
+      setSt((v) => ({ ...v, check: r, checkingKey: v.checkingKey === key ? null : v.checkingKey }));
       return r;
     } catch {
-      patch({ checking: false });
+      setSt((v) => ({ ...v, checkingKey: v.checkingKey === key ? null : v.checkingKey }));
       return null;
     }
   };
 
-  const save = async (next) => {
-    if (next) {
-      patch({ touched: true });
-      if (!SPACE_KEY_RE.test(next)) return;
-      const r = check && check.spaceKey === next ? check : await verify(next);
+  // Debounced check while typing (400 ms after the last change), in addition to on blur and on save.
+  useEffect(() => {
+    if (mode !== 'space' || !value || badFormat || value === saved || checkFor || checking) return undefined;
+    const t = setTimeout(() => verify(value), 400);
+    return () => clearTimeout(t);
+  }, [value, mode, saved]);
+
+  const save = async () => {
+    if (!dirty || blocked) return;
+    if (mode === 'space') {
+      const r = checkFor || (await verify(value));
       if (r && r.exists === false) return;
     }
     patch({ status: 'saving', message: '' });
     try {
       /** @type {any} */
-      const r = await invoke('setSpaceKey', { projectKey, spaceKey: next });
-      const stored = r?.spaceKey || '';
-      setSaved(stored);
-      patch({ draft: stored, status: 'saved', touched: false });
+      const r = await invoke('setSpaceKey', { projectKey, spaceKey: target });
+      const k = r?.spaceKey || '';
+      setSt((v) => ({ ...v, saved: k, mode: k ? 'space' : 'site', draft: k, fieldEpoch: v.fieldEpoch + 1, status: 'saved' }));
       onSaved();
     } catch (e) {
       patch({ status: 'error', message: e.message || String(e) });
@@ -123,15 +168,14 @@ const SettingsPanel = ({ projectKey, onSaved }) => {
 
   if (saved === null) return <Spinner label="Loading settings" />;
 
-  // Every message is one complete string, and the message slot is re-keyed when its text changes,
-  // so the host always shows the current sentence.
-  const scopeText = saved ? `Precedent currently reads decisions from Confluence space ${saved}.` : 'Precedent currently searches the whole site for decisions.';
-  let msg = { kind: 'help', text: 'The key is the part of the space URL after /wiki/spaces/, for example ENG. Letters, numbers, underscores and ~ only. Checked when you leave the field and again on save.' };
-  if (badFormat && (touched || value.length > 0)) msg = { kind: 'error', text: `"${value}" is not a valid space key. Use letters, numbers, underscores and ~ (personal spaces start with ~), with no spaces or dashes.` };
-  else if (notFound) msg = { kind: 'error', text: `No Confluence space ${value} that you can see. Check the key in the space URL, or leave the field empty to search the whole site.` };
-  else if (checking) msg = { kind: 'help', text: `Checking space ${value}…` };
-  else if (status === 'saved') msg = { kind: 'valid', text: saved ? `Saved. Precedent now reads decisions from space ${saved} and is re-scanning.` : 'Saved. Precedent now searches the whole site and is re-scanning.' };
-  else if (check && check.spaceKey === value && check.exists && value) msg = { kind: 'valid', text: `Space ${value} found${typeof check.decisionPages === 'number' ? `, with ${check.decisionPages} decision ${check.decisionPages === 1 ? 'page' : 'pages'} Precedent can read` : ''}.` };
+  let msg = { tone: 'help', text: mode === 'site' ? SETTINGS_TEXT.helpSite : SETTINGS_TEXT.help };
+  if (status === 'error') msg = { tone: 'error', text: SETTINGS_TEXT.saveFailed + message };
+  else if (status === 'saved' && !dirty) msg = { tone: 'valid', text: saved ? SPACE_TEXT.saved(saved) : SETTINGS_TEXT.savedSite };
+  else if (mode === 'space' && badFormat) msg = { tone: 'error', text: SETTINGS_TEXT.badFormat };
+  else if (mode === 'space' && checking) msg = { tone: 'busy', text: SETTINGS_TEXT.checking };
+  else if (mode === 'space' && checkFor && checkFor.exists === false) msg = { tone: 'error', text: SPACE_TEXT.notFound(value) };
+  else if (mode === 'space' && checkFor && checkFor.exists && value !== saved) msg = { tone: 'valid', text: SPACE_TEXT.found(value, checkFor.decisionPages) };
+  const tone = MSG_TONE[msg.tone];
 
   return (
     <Box xcss={settingsStyle}>
@@ -142,17 +186,17 @@ const SettingsPanel = ({ projectKey, onSaved }) => {
         </Stack>
 
         <SectionMessage key={`scope-${saved || 'site'}`} appearance="information" title="Current source">
-          <Text>{scopeText}</Text>
+          <Text>{saved ? SPACE_TEXT.current(saved) : SETTINGS_TEXT.currentSite}</Text>
         </SectionMessage>
 
         <Stack space="space.100">
           <Heading as="h3" size="xsmall">What the space key does</Heading>
           <List type="unordered">
             <ListItem>
-              <Text>With a space key, Precedent reads decision pages from that one Confluence space only. Use it when one team space holds this project's ADRs.</Text>
+              <Text>With one space, Precedent reads decision pages from that Confluence space only. Use it when one team space holds this project's ADRs.</Text>
             </ListItem>
             <ListItem>
-              <Text>Left empty, Precedent searches the whole site for pages labelled adr or decision, pages with ADR, decision, DACI or meeting notes in the title.</Text>
+              <Text>With the whole site, Precedent searches for pages labelled adr or decision, and pages with ADR, decision, DACI or meeting notes in the title.</Text>
             </ListItem>
             <ListItem>
               <Text>It only changes where decisions come from. Every Jira and Confluence read still runs as the person viewing, with their permissions.</Text>
@@ -160,47 +204,66 @@ const SettingsPanel = ({ projectKey, onSaved }) => {
           </List>
         </Stack>
 
-        <Stack space="space.050">
-          <Label labelFor="precedent-space-key">Confluence space key</Label>
-          <Inline space="space.100" alignBlock="center" shouldWrap>
+        <Stack space="space.150">
+          <Stack space="space.050">
+            <Label labelFor="precedent-source">Where to look for decisions</Label>
+            <RadioGroup
+              name="precedent-source"
+              options={SOURCE_OPTIONS}
+              value={mode}
+              onChange={(e) => {
+                const v = e?.target?.value;
+                if (v === 'space' || v === 'site') patch({ mode: v, status: status === 'saving' ? status : 'idle' });
+              }}
+            />
+          </Stack>
+
+          <Stack space="space.050">
+            <Label labelFor="precedent-space-key">Confluence space key</Label>
+            {/* Uncontrolled on purpose: the host owns what the user typed. A controlled value could be
+                pushed back over the bridge with an older draft and overwrite the input. */}
             <Textfield
+              key={`space-field-${fieldEpoch}`}
               id="precedent-space-key"
               name="spaceKey"
-              value={draft}
+              defaultValue={saved || ''}
               placeholder="e.g. ENG"
               width={240}
               maxLength={255}
               isMonospaced
-              isInvalid={msg.kind === 'error'}
-              onChange={(e) => patch({ draft: e.target.value, status: status === 'saving' ? status : 'idle', check: null })}
-              onBlur={() => {
-                patch({ touched: true });
-                if (value && value !== saved) verify(value);
+              isDisabled={mode === 'site'}
+              isInvalid={mode === 'space' && msg.tone === 'error' && status !== 'error'}
+              onChange={(e) => patch({ draft: String(e?.target?.value ?? ''), status: status === 'saving' ? status : 'idle' })}
+              onBlur={(e) => {
+                const raw = e?.target?.value;
+                const typed = typeof raw === 'string' ? raw : draft;
+                if (typed !== draft) patch({ draft: typed });
+                const k = typed.trim().toUpperCase();
+                if (k && k !== saved && SPACE_KEY_RE.test(k) && !(check && check.spaceKey === k)) verify(k);
               }}
             />
-            <LoadingButton appearance="primary" onClick={() => save(value)} isDisabled={!dirty || badFormat || notFound} isLoading={status === 'saving' || (checking && status !== 'idle')}>
+            <Box xcss={messageSlotStyle}>
+              <Inline space="space.075" alignBlock="start">
+                <Icon glyph={tone.glyph} label="" size="small" color={tone.icon} />
+                <Text size="small" color={tone.text}>{msg.text}</Text>
+              </Inline>
+            </Box>
+          </Stack>
+
+          <Inline space="space.100" alignBlock="center">
+            <LoadingButton appearance="primary" onClick={save} isDisabled={!dirty || !!blocked} isLoading={status === 'saving'}>
               Save and re-scan
             </LoadingButton>
-            {saved ? (
-              <Button appearance="subtle" onClick={() => save('')} isDisabled={status === 'saving'}>
-                Scan the whole site instead
-              </Button>
-            ) : null}
           </Inline>
-          <Box key={`msg-${msg.kind}-${msg.text}`}>
-            {msg.kind === 'error' ? <ErrorMessage>{msg.text}</ErrorMessage> : msg.kind === 'valid' ? <ValidMessage>{msg.text}</ValidMessage> : <HelperMessage>{msg.text}</HelperMessage>}
-          </Box>
         </Stack>
-
-        {status === 'error' ? (
-          <SectionMessage appearance="error" title="Setting not saved">
-            <Text>{message}</Text>
-          </SectionMessage>
-        ) : null}
       </Stack>
     </Box>
   );
 };
+
+// Dev only: set to true locally (never commit it as true) to skip the stored last scan and watch the cold
+// 'Scanning decisions…' placeholder for the length of a full scan.
+const DEV_FORCE_COLD = false;
 
 const App = () => {
   const context = useProductContext();
@@ -231,6 +294,10 @@ const App = () => {
   useEffect(() => {
     if (!projectKey) return;
     // Paint the last scan from storage straight away, then let the fresh scan replace it.
+    if (DEV_FORCE_COLD) {
+      scan();
+      return;
+    }
     invoke('getCachedProject', { projectKey })
       .then((/** @type {any} */ r) => {
         if (r) setView((v) => (v.data ? v : { ...v, data: r, cachedAt: r.cachedAt }));
