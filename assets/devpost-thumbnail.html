@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- Source for devpost-thumbnail.png (1200x800). Render: python3 scripts or any headless browser at 1200x800, DPR 1. -->
+<html lang="en"><head><meta charset="utf-8"><title>Precedent thumbnail</title>
+<link rel="stylesheet" href="../docs/style.css">
+<style>
+  html, body { margin: 0; width: 1200px; height: 800px; overflow: hidden; background: #FFFFFF; }
+  .t { position: relative; width: 1200px; height: 800px; display: grid; grid-template-columns: 420px 1fr; }
+  .l { padding: 56px 48px 48px 56px; background: var(--ds-surface-sunken); border-right: 1px solid var(--ds-border); display: flex; flex-direction: column; }
+  .brand { display: flex; align-items: center; gap: 12px; font-size: 28px; font-weight: 653; letter-spacing: -0.01em; }
+  .pitch { margin: 32px 0 0; font-size: 32px; line-height: 1.1875; font-weight: 653; letter-spacing: -0.02em; text-wrap: balance; }
+  .sub { margin: 16px 0 0; font-size: 18px; line-height: 1.444; color: var(--ds-text-subtle); }
+  .sc { margin-top: auto; }
+  .sc .score-n { font-size: 112px; }
+  .sc .score { margin: 8px 0 16px; }
+  .sc .meter { height: 10px; }
+  .r { padding: 48px 56px 40px; display: flex; flex-direction: column; gap: 28px; }
+  .r .eyebrow { font-size: 14px; }
+  .r .ex-quote { font-size: 38px; line-height: 1.2; }
+  .r .ex-decision { font-size: 22px; line-height: 1.4; }
+  .r figcaption { font-size: 17px; } .r figcaption .key { font-size: 16px; }
+  .r .ex-verdict { font-size: 16px; padding: 12px 0 12px 16px; }
+  .r .lz { font-size: 13px; line-height: 20px; padding: 0 6px; }
+  .more { list-style: none; margin: 8px 0 0; padding: 0; border-top: 1px solid var(--ds-border); }
+  .more li { display: grid; grid-template-columns: 20px 92px 1fr auto; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--ds-border); font-size: 17px; }
+  .more .key { font-size: 15px; color: var(--ds-link); }
+  .more .ic { width: 18px; height: 18px; }
+  .more s { text-decoration-color: var(--ds-icon-danger); color: var(--ds-text-danger); }
+  .more .vs { color: var(--ds-text-subtlest); font-size: 15px; }
+  .foot2 { margin-top: auto; display: flex; gap: 16px; white-space: nowrap; font-size: 15px; color: var(--ds-text-subtle); font-weight: 500; border-top: 1px solid var(--ds-border); padding-top: 16px; }
+  .foot2 span + span::before { content: '·'; margin-right: 16px; color: var(--ds-text-subtlest); }
+</style></head>
+<body>
+<svg class="sprite" aria-hidden="true"><symbol id="i-story" viewBox="0 0 16 16"><rect width="16" height="16" rx="3" fill="#6A9A23"/><path d="M5.3 4h5.4v8.3L8 10.2l-2.7 2.1z" fill="#fff"/></symbol><symbol id="i-error" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.8v3.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="10.9" r=".9" fill="currentColor"/></symbol><symbol id="i-warning" viewBox="0 0 16 16"><path d="M8 2.2 14.3 13.5H1.7z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6.5v3.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.6" r=".9" fill="currentColor"/></symbol><symbol id="i-page" viewBox="0 0 16 16"><path d="M4 1.8h5.2L12.5 5v9.2H4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M9 2v3.3h3.3M6.2 8.3h4M6.2 11h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol></svg>
+<div class="t">
+  <div class="l">
+    <div class="brand"><img src="../docs/icon.svg" width="44" height="44" alt="">Precedent</div>
+    <p class="pitch">Your team already decided. Jira forgot.</p>
+    <p class="sub">Precedent links Confluence decisions to Jira work and flags every ticket that drifts, quoting the evidence.</p>
+    <div class="sc">
+      <p class="eyebrow">Decision health · NWP</p>
+      <div class="score"><span class="score-n">46</span><span class="score-of">/100</span><span class="lz lz-removed lz-bold">Grade D</span></div>
+      <div class="meter"><span class="meter-zone z-r"></span><span class="meter-zone z-y"></span><span class="meter-zone z-g"></span><span class="meter-pin" style="--at:46%"></span></div>
+    </div>
+  </div>
+  <div class="r">
+    <p class="eyebrow">Evidence 1 of 4</p>
+    <figure class="ex-side ex-jira">
+      <figcaption><svg class="ic ic-type"><use href="#i-story"/></svg><span class="key" style="color:var(--ds-link)">NWP-101</span><span class="subtle">Story summary</span><span class="lz lz-inprogress">In progress</span></figcaption>
+      <blockquote class="ex-quote">Store merchant payouts ledger in a <mark class="m-out">MongoDB</mark> collection</blockquote>
+    </figure>
+    <div class="ex-verdict"><span class="lz lz-removed lz-bold">Contradicts a decision</span><span class="subtle">MongoDB was explicitly ruled out.</span></div>
+    <figure class="ex-side ex-conf">
+      <figcaption><svg class="ic ic-page"><use href="#i-page"/></svg><span style="color:var(--ds-link)">ADR-001: PostgreSQL for the ledger</span><span class="lz lz-success">Decided</span></figcaption>
+      <blockquote class="ex-decision">We will use <mark class="m-in">PostgreSQL</mark> on RDS for the ledger and every money-moving table. Document stores are not allowed for balances or payouts.</blockquote>
+    </figure>
+    <ul class="more">
+      <li><svg class="ic sev-high"><use href="#i-error"/></svg><span class="key">NWP-103</span><span><s>RabbitMQ</s> exchange <span class="vs">vs</span> ADR-006: Kafka</span><span class="lz lz-removed">high</span></li>
+      <li><svg class="ic sev-high"><use href="#i-error"/></svg><span class="key">NWP-106</span><span><s>GraphQL</s> endpoint <span class="vs">vs</span> ADR-005: REST</span><span class="lz lz-removed">high</span></li>
+      <li><svg class="ic sev-medium"><use href="#i-warning"/></svg><span class="key">NWP-104</span><span>Kafka decision re-argued in a comment</span><span class="lz lz-moved">medium</span></li>
+    </ul>
+    <div class="foot2"><span>Forge app for Jira and Confluence</span><span>Rovo agent</span><span>MCP tools</span><span>Teamwork Graph</span></div>
+  </div>
+</div>
+</body></html>
