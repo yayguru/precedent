@@ -42,7 +42,7 @@ export async function opFindPrecedent(client, args) {
   const analysis = await analyseProject(client, args);
   const results = findPrecedent(analysis, args.query || '', args.limit || 5);
   const text = results.length
-    ? results.map((r) => `- ${r.title} [${r.status}]${r.chosen?.length ? ` chose: ${r.chosen.join(', ')}` : ''}${r.rejected?.length ? `; ruled out: ${r.rejected.join(', ')}` : ''}${r.url ? ` (${r.url})` : ''}`).join('\n')
+    ? results.map((r) => `- ${r.title} [${r.status}]${r.chosen?.length ? ` chose: ${r.chosen.join(', ')}` : ''}${r.rejected?.length ? `; ruled out: ${r.rejected.join(', ')}` : ''}${r.url ? ` url: ${r.url}` : ''}`).join('\n')
     : `No recorded decision matches "${args.query}". This may be undecided territory — offer to draft a decision record.`;
   return { text, data: { results } };
 }
@@ -51,9 +51,13 @@ export async function opCheckWorkItem(client, args) {
   const analysis = await analyseProject(client, args);
   const r = checkWorkItem(analysis, args.issueKey);
   if (!r.found) return { text: `${args.issueKey} was not found among recent work in ${args.projectKey}.`, data: r };
+  const urlById = new Map(analysis.decisions.map((d) => [d.id, d.source?.url || null]));
   const lines = [`${r.key}: verdict ${r.verdict}.`];
-  for (const f of r.findings) lines.push(`- [${f.severity}] ${f.title}. ${f.detail}${f.quote ? ` Evidence: "${f.quote.slice(0, 140)}"` : ''}`);
-  for (const d of r.decisions.slice(0, 4)) lines.push(`- related: ${d.title} [${d.status}] (${d.how})`);
+  for (const f of r.findings) {
+    const url = f.decisionId ? urlById.get(f.decisionId) : null;
+    lines.push(`- [${f.severity}] ${f.title}. ${f.detail}${f.quote ? ` Evidence: "${f.quote.slice(0, 140)}"` : ''}${url ? ` url: ${url}` : ''}`);
+  }
+  for (const d of r.decisions.slice(0, 4)) lines.push(`- related: ${d.title} [${d.status}] (${d.how})${d.url ? ` url: ${d.url}` : ''}`);
   return { text: lines.join('\n'), data: r };
 }
 

@@ -54,7 +54,40 @@ export function normaliseIssue(raw, siteUrl = '') {
   };
 }
 
-export function normalisePage(raw, siteUrl = '') {
+/** Wiki origin: Confluence `_links.base` (e.g. https://site.atlassian.net/wiki), or siteUrl + /wiki. */
+export function confluenceWikiOrigin(siteUrl = '', base = '') {
+  const b = String(base || '').replace(/\/$/, '');
+  if (b) return b;
+  const s = String(siteUrl || '').replace(/\/$/, '');
+  if (!s) return '';
+  return s.endsWith('/wiki') ? s : `${s}/wiki`;
+}
+
+function originFromSelf(self) {
+  const m = String(self || '').match(/^(https?:\/\/[^/\s]+\/wiki)(?=\/|$)/i);
+  return m ? m[1] : '';
+}
+
+/** Absolute Confluence page URL. Prefer `_links.base` (or `_links.self`) + `webui`; then siteUrl; then page id. Never invent a host. */
+export function absolutePageUrl(raw = {}, siteUrl = '', base = '') {
+  const links = raw._links || {};
+  const webui = String(links.webui || '');
+  if (/^https?:\/\//i.test(webui)) return webui;
+  const origin = confluenceWikiOrigin(siteUrl, links.base || base || originFromSelf(links.self));
+  if (origin && webui) {
+    const path = webui.startsWith('/') ? webui : `/${webui}`;
+    return `${origin}${path}`;
+  }
+  const id = raw.id != null && String(raw.id).trim();
+  if (origin && id) {
+    const space = raw.space?.key || raw.spaceKey;
+    if (space) return `${origin}/spaces/${space}/pages/${id}`;
+    return `${origin}/pages/viewpage.action?pageId=${encodeURIComponent(id)}`;
+  }
+  return null;
+}
+
+export function normalisePage(raw, siteUrl = '', base = '') {
   let body = raw.body?.atlas_doc_format?.value ?? raw.body?.storage?.value ?? '';
   if (typeof body === 'string' && body.trim().startsWith('{')) {
     try {
@@ -66,7 +99,7 @@ export function normalisePage(raw, siteUrl = '') {
   return {
     id: String(raw.id),
     title: raw.title,
-    url: raw._links?.webui ? `${siteUrl}/wiki${raw._links.webui}` : null,
+    url: absolutePageUrl(raw, siteUrl, base),
     body,
     labels: (raw.metadata?.labels?.results || []).map((l) => l.name),
     created: raw.history?.createdDate || null,
@@ -109,7 +142,8 @@ export async function loadDecisionPages(client, { spaceKey, max = 50, siteUrl = 
   try {
     const res = await client.confluence(`/wiki/rest/api/content/search?${q}`, { headers: { Accept: 'application/json' } });
     const data = await json(res);
-    return (data.results || []).map((p) => normalisePage(p, siteUrl));
+    const base = data._links?.base || '';
+    return (data.results || []).map((p) => normalisePage(p, siteUrl, base));
   } catch (e) {
     // Confluence not installed on this site, or no permission: degrade to Jira-only analysis
     if (client.log) client.log('confluence unavailable', e.message);

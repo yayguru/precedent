@@ -69,7 +69,7 @@ export function fakeClient({ confluenceDown = false, graphDown = false } = {}) {
     async confluence(path) {
       calls.push(['confluence', 'GET', path]);
       if (confluenceDown) return response(404, { message: 'Confluence is not installed' });
-      if (path.startsWith('/wiki/rest/api/content/search?')) return response(200, { results: pages.map(rawPage) });
+      if (path.startsWith('/wiki/rest/api/content/search?')) return response(200, { results: pages.map(rawPage), _links: { base: 'https://northwind-pay.atlassian.net/wiki' } });
       return response(404, {});
     },
     async graph(query, variables) {

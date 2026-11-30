@@ -20,6 +20,19 @@ test('check-work-item tool returns a readable verdict with evidence', async () =
   assert.match(r.text, /superseded/);
 });
 
+test('check-work-item and find-precedent include the real absolute decision url', async () => {
+  const r = await opCheckWorkItem(fakeClient(), { projectKey: 'NWP', issueKey: 'NWP-103', now: NOW });
+  assert.ok(r.data.decisions.length, 'expected related decisions');
+  for (const d of r.data.decisions) {
+    assert.match(d.url, /^https:\/\/northwind-pay\.atlassian\.net\/wiki\/spaces\/ENG\/pages\/\d+$/);
+    assert.match(r.text, new RegExp(`url: ${d.url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+  }
+  assert.equal(r.text.includes('example.atlassian.net'), false);
+  const found = await opFindPrecedent(fakeClient(), { projectKey: 'NWP', query: 'which database for the ledger?', now: NOW });
+  assert.ok(found.data.results.some((x) => /^https:\/\/northwind-pay\.atlassian\.net\/wiki\//.test(x.url)));
+  assert.match(found.text, /url: https:\/\/northwind-pay\.atlassian\.net\/wiki\/spaces\/ENG\/pages\/\d+/);
+});
+
 test('find-precedent tool answers a question', async () => {
   const r = await opFindPrecedent(fakeClient(), { projectKey: 'NWP', query: 'which database for the ledger?', now: NOW });
   assert.match(r.text.split('\n')[0], /ADR-001/);

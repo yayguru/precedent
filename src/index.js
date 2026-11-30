@@ -164,6 +164,7 @@ async function runAction(op, payload, context, needsIssue = false) {
     args.projectKey = resolveProjectKey({ ...payload, issueKey: args.issueKey || payload.issueKey });
     args.spaceKey = payload.spaceKey || (await spaceKeyFor(args.projectKey));
     args.cloudId = cloudIdFrom(context);
+    args.siteUrl = args.siteUrl || context?.siteUrl || '';
     const r = await op(forgeClient(), args);
     return r.text;
   } catch (e) {
