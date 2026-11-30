@@ -1,0 +1,29 @@
+{
+  "name": "precedent",
+  "version": "1.0.0",
+  "description": "Precedent: decision memory for Jira and Confluence. Flags work that drifts from what the team already decided. Forge app with a Rovo agent and an MCP server.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "build:web": "node scripts/build-web.mjs",
+    "check": "node scripts/check-manifest.mjs && node scripts/bundle-check.mjs && tsc -p tsconfig.ui.json && echo typecheck: UI Kit props OK",
+    "demo": "node scripts/demo-cli.mjs"
+  },
+  "dependencies": {
+    "@forge/api": "^8.5.1",
+    "@forge/bridge": "^7.4.0",
+    "@forge/kvs": "^2.1.3",
+    "@forge/react": "^12.6.0",
+    "@forge/resolver": "^2.0.2",
+    "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "@forge/manifest": "^13.9.1",
+    "@types/react": "^18.3.32",
+    "esbuild": "^0.25.12",
+    "typescript": "^5.9.3",
+    "yaml": "^2.9.1"
+  }
+}

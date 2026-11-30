@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Precedent — decision memory for Jira and Confluence</title>
+<meta name="description" content="Precedent finds what your team already decided and flags Jira work that drifts from it. Forge app with a Rovo agent, MCP tools and Teamwork Graph.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img src="icon.svg" alt="" width="36" height="36"><div><h1>Precedent</h1><p>Decision memory for Jira and Confluence</p></div></div>
+  <nav class="chips"><span>Forge app</span><span>Rovo agent</span><span>MCP tools</span><span>Teamwork Graph</span></nav>
+</header>
+<main>
+  <section class="intro">
+    <p><strong>Teams decide things, then forget.</strong> Six weeks later someone builds on the option the team ruled out, cites a superseded ADR, or re-argues a settled call in a ticket comment. Precedent reads your Confluence decision records and decision macros, links them to Jira work, and flags drift with the exact quote that triggered it.</p>
+    <p class="muted">Live demo: the same engine that runs inside the Forge app (<code>src/core</code>), running in your browser on a sample workspace: <em>Northwind Pay</em>, 7 Confluence pages and 12 Jira work items. Nothing is sent anywhere.</p>
+  </section>
+
+  <section class="health" id="health"></section>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" data-tab="findings" class="active">Findings</button>
+    <button role="tab" data-tab="ledger">Decision ledger</button>
+    <button role="tab" data-tab="work">Work items</button>
+    <button role="tab" data-tab="agent">Agent and MCP tools</button>
+    <button role="tab" data-tab="try">Try your own</button>
+  </div>
+
+  <section class="panel" id="tab-findings"></section>
+  <section class="panel hidden" id="tab-ledger"></section>
+  <section class="panel hidden" id="tab-work">
+    <div class="split"><div id="work-list"></div><div id="work-detail" class="card"></div></div>
+  </section>
+  <section class="panel hidden" id="tab-agent">
+    <p class="muted">These are the Rovo actions the Precedent agent calls. The same four read-only actions are exposed as an MCP server through the Forge <code>rovo:mcp</code> module, so Claude, Cursor or any MCP client can query team decisions.</p>
+    <div class="console card">
+      <div class="row">
+        <label>Tool <select id="tool">
+          <option value="find-precedent">find-precedent</option>
+          <option value="check-work-item">check-work-item</option>
+          <option value="decision-health">decision-health</option>
+          <option value="draft-decision-record">draft-decision-record</option>
+        </select></label>
+        <input id="tool-input" type="text" value="what did we decide about the event bus for refunds?">
+        <button id="run-tool" class="primary">Run</button>
+      </div>
+      <div class="examples" id="examples"></div>
+      <pre id="tool-text"></pre>
+      <details><summary>Structured result (JSON)</summary><pre id="tool-json"></pre></details>
+    </div>
+  </section>
+  <section class="panel hidden" id="tab-try">
+    <p class="muted">Paste a decision record (markdown, ADR or DACI style) and a work item. Precedent parses the decision and checks the work against it.</p>
+    <div class="split">
+      <div class="card">
+        <label>Decision page</label>
+        <textarea id="try-adr" rows="14"># ADR-012: Error tracking
+Status: Accepted
+Owner: Sam Lee
+
+## Considered options
+- Sentry
+- Datadog Error Tracking
+- Self-hosted GlitchTip
+
+## Decision
+We will use Sentry for all services. We will not run self-hosted tooling for errors.</textarea>
+        <label>Work item</label>
+        <input id="try-summary" type="text" value="Set up Datadog Error Tracking for the checkout service">
+        <select id="try-status"><option value="indeterminate">In Progress</option><option value="new">To Do</option><option value="done">Done</option></select>
+        <button id="try-run" class="primary">Check</button>
+      </div>
+      <div class="card" id="try-out"></div>
+    </div>
+  </section>
+</main>
+<footer>
+  <p>Precedent · built for Atlassian Codegeist 2026 · <a href="https://github.com/yayguru/precedent">source on GitHub</a> · MIT</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

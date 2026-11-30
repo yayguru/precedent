@@ -1,0 +1,174 @@
+modules:
+  jira:projectPage:
+    - key: precedent-project-page
+      resource: project-ui
+      resolver:
+        function: resolver
+      render: native
+      title: Precedent
+      icon: resource:static-assets;icon.svg
+  jira:issuePanel:
+    - key: precedent-issue-panel
+      resource: issue-ui
+      resolver:
+        function: resolver
+      render: native
+      title: Precedent
+      icon: resource:static-assets;icon.svg
+
+  rovo:agent:
+    - key: precedent-agent
+      name: Precedent
+      description: Remembers what your team already decided and flags work that drifts from it.
+      icon: resource:static-assets;icon.svg
+      prompt: resource:agent-prompt;agent.md
+      conversationStarters:
+        - What did we decide about this?
+        - Does this work item contradict a decision?
+        - How healthy are our decisions in this project?
+        - Draft a decision record for this topic
+      actions:
+        - find-precedent
+        - check-work-item
+        - decision-health
+        - draft-decision-record
+        - post-precedent-comment
+
+  rovo:mcp:
+    - key: precedent-mcp
+      name: Precedent decisions
+      tools:
+        - find-precedent
+        - check-work-item
+        - decision-health
+        - draft-decision-record
+
+  action:
+    - key: find-precedent
+      name: Find precedent
+      function: find-precedent-fn
+      actionVerb: GET
+      description: >
+        Search recorded team decisions (Confluence ADRs, DACI pages, decision macros) for a topic.
+        Returns status, chosen option, ruled-out options, owner and link. Use for "what did we decide
+        about X" or before proposing a technology or approach.
+      inputs:
+        query:
+          title: Question or topic
+          type: string
+          required: true
+          description: Free-text topic, e.g. "event bus for refunds" or "public API style". May include a work item key.
+        projectKey:
+          title: Jira project key
+          type: string
+          required: false
+          description: Jira project whose work is used for context, e.g. NWP. Defaults to the current project.
+    - key: check-work-item
+      name: Check work item against decisions
+      function: check-work-item-fn
+      actionVerb: GET
+      description: >
+        Check a Jira work item against recorded decisions. Returns a verdict (aligned, at-risk, conflict,
+        unanchored), related decisions, and findings with evidence: contradiction, superseded basis,
+        building before deciding, or re-arguing.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: false
+          description: Jira work item key such as NWP-101. Defaults to the work item being viewed.
+    - key: decision-health
+      name: Decision health report
+      function: decision-health-fn
+      actionVerb: GET
+      description: >
+        Summarise decision health for a Jira project: a 0-100 score, how much active work is anchored
+        to a decision, decisions by status, and the most important drift findings.
+      inputs:
+        projectKey:
+          title: Jira project key
+          type: string
+          required: false
+          description: Jira project key such as NWP. Defaults to the current project.
+    - key: draft-decision-record
+      name: Draft decision record
+      function: draft-record-fn
+      actionVerb: GET
+      description: >
+        Draft a decision record (ADR) in markdown for a topic, prefilled with related work items and any
+        prior precedent it would supersede. Returns text only; nothing is written.
+      inputs:
+        topic:
+          title: Decision topic
+          type: string
+          required: true
+          description: What needs deciding, e.g. "Mobile push notification provider".
+        context:
+          title: Context
+          type: string
+          required: false
+          description: Optional background to put in the Context section.
+        projectKey:
+          title: Jira project key
+          type: string
+          required: false
+          description: Jira project key such as NWP. Defaults to the current project.
+    - key: post-precedent-comment
+      name: Post precedent comment
+      function: post-comment-fn
+      actionVerb: CREATE
+      description: >
+        Post a comment on a Jira work item that cites the relevant decisions and any drift findings,
+        so the reasoning is visible to everyone on the ticket. Only use when the user asks to post or share.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: false
+          description: Jira work item key such as NWP-101. Defaults to the work item being viewed.
+
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: find-precedent-fn
+      handler: index.findPrecedentAction
+    - key: check-work-item-fn
+      handler: index.checkWorkItemAction
+    - key: decision-health-fn
+      handler: index.decisionHealth
+    - key: draft-record-fn
+      handler: index.draftDecisionRecordAction
+    - key: post-comment-fn
+      handler: index.postPrecedentCommentAction
+
+resources:
+  - key: project-ui
+    path: src/frontend/project.jsx
+  - key: issue-ui
+    path: src/frontend/issue.jsx
+  - key: agent-prompt
+    path: prompts
+  - key: static-assets
+    path: static
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:confluence-content.all
+    - search:confluence
+    - read:graph:issue:jira
+    - read:graph:pull-request:external
+    - storage:app
+
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 512
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
