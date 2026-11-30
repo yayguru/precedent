@@ -4,6 +4,10 @@
 // Results are cached PER USER, because every Jira/Confluence/Teamwork Graph read runs asUser and is
 // permission-filtered: one user's scan must never be shown to another. Nothing here changes what the
 // engine computes; it only stores and replays its serialised output.
+//
+// accountId is officially optional on the Forge resolver context. If it is missing, we still key the
+// cache by site (cloudId / installContext) or, last, by the app, so a missing id is not a silent no-op.
+// That fallback may be shared across users on the same site; prefer accountId whenever it is present.
 
 export const CACHE_VERSION = 1;
 export const CHUNK_CHARS = 180_000; // KVS caps a value at 240 KiB raw; stay well under it
@@ -12,9 +16,19 @@ export const TTL = { value: 7, unit: 'DAYS' };
 
 const safe = (s) => String(s ?? '').replace(/[^a-zA-Z0-9:._-]/g, '_');
 
-export function cacheKey({ accountId, projectKey, spaceKey }) {
-  if (!accountId || !projectKey) return null;
-  return `pcache:v${CACHE_VERSION}:${safe(accountId)}:${safe(projectKey)}:${safe(spaceKey || '_site')}`;
+/** Stable cache subject: the calling user, or the site/app when accountId is absent. */
+export function cacheSubject({ accountId, cloudId, installContext } = {}) {
+  if (accountId) return String(accountId);
+  const fromInstall = String(installContext || '').match(/site\/([0-9a-f-]{36})/i);
+  const site = cloudId || (fromInstall && fromInstall[1]);
+  if (site) return `site:${site}`;
+  if (installContext) return `install:${installContext}`;
+  return 'app';
+}
+
+export function cacheKey({ accountId, projectKey, spaceKey, cloudId, installContext } = {}) {
+  if (!projectKey) return null;
+  return `pcache:v${CACHE_VERSION}:${safe(cacheSubject({ accountId, cloudId, installContext }))}:${safe(projectKey)}:${safe(spaceKey || '_site')}`;
 }
 
 export function splitChunks(text, size = CHUNK_CHARS) {

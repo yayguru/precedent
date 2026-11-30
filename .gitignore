@@ -6,3 +6,4 @@ node_modules/
 
 # Local Atlassian credentials — never commit
 .atlassian-token
+install-link.txt

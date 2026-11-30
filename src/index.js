@@ -24,6 +24,11 @@ function cloudIdFrom(context = {}) {
   return m ? m[1] : null;
 }
 
+/** Ids for the last-scan cache. accountId is preferred; cloudId/installContext keep it working if it is missing. */
+function cacheIds(context, projectKey, spaceKey) {
+  return { accountId: context?.accountId, cloudId: cloudIdFrom(context), installContext: context?.installContext, projectKey, spaceKey };
+}
+
 /** Client bound to the calling user (falls back to the app for background calls). */
 export function forgeClient(asUser = true) {
   const who = () => (asUser ? api.asUser() : api.asApp());
@@ -50,7 +55,8 @@ async function spaceKeyFor(projectKey) {
 // Cache writes are best-effort: a storage hiccup must never fail the scan the user is waiting for.
 async function remember(ids, serialised) {
   try {
-    await saveAnalysis(kvs, ids, serialised);
+    const ok = await saveAnalysis(kvs, ids, serialised);
+    if (ok && !ids.accountId) console.warn('[precedent] cache keyed without accountId');
   } catch (e) {
     console.warn('[precedent] cache write skipped', e?.message || e);
   }
@@ -66,7 +72,7 @@ export const handler = makeResolver({
     const spaceKey = await spaceKeyFor(projectKey);
     const analysis = await analyseProject(forgeClient(), { projectKey, spaceKey, cloudId: cloudIdFrom(context), siteUrl: context?.siteUrl || '' });
     const out = serialise(analysis);
-    await remember({ accountId: context?.accountId, projectKey, spaceKey }, out);
+    await remember(cacheIds(context, projectKey, spaceKey), out);
     return { projectKey, spaceKey, ...out };
   },
 
@@ -74,7 +80,7 @@ export const handler = makeResolver({
   getCachedProject: async ({ payload, context }) => {
     const projectKey = resolveProjectKey({ projectKey: payload?.projectKey || context?.extension?.project?.key });
     const spaceKey = await spaceKeyFor(projectKey);
-    const hit = await loadAnalysis(kvs, { accountId: context?.accountId, projectKey, spaceKey });
+    const hit = await loadAnalysis(kvs, cacheIds(context, projectKey, spaceKey));
     return hit ? { projectKey, spaceKey, ...hit.analysis, cachedAt: hit.savedAt } : null;
   },
 
@@ -82,7 +88,7 @@ export const handler = makeResolver({
     const issueKey = resolveIssueKey({ issueKey: payload?.issueKey || context?.extension?.issue?.key });
     const projectKey = resolveProjectKey({ issueKey });
     const spaceKey = await spaceKeyFor(projectKey);
-    const hit = await loadAnalysis(kvs, { accountId: context?.accountId, projectKey, spaceKey });
+    const hit = await loadAnalysis(kvs, cacheIds(context, projectKey, spaceKey));
     if (!hit || !hit.analysis.issues?.some((i) => i.key === issueKey)) return null;
     return { ...checkWorkItem(hit.analysis, issueKey), health: hit.analysis.health, projectKey, cachedAt: hit.savedAt };
   },
@@ -99,7 +105,7 @@ export const handler = makeResolver({
     const projectKey = resolveProjectKey({ issueKey });
     const spaceKey = await spaceKeyFor(projectKey);
     const analysis = await analyseProject(forgeClient(), { projectKey, spaceKey, cloudId: cloudIdFrom(context), siteUrl: context?.siteUrl || '' });
-    await remember({ accountId: context?.accountId, projectKey, spaceKey }, serialise(analysis));
+    await remember(cacheIds(context, projectKey, spaceKey), serialise(analysis));
     return { ...checkWorkItem(analysis, issueKey), health: analysis.health, projectKey, commentPreview: precedentCommentAdf(analysis, issueKey) };
   },
 
