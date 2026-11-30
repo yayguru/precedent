@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Heading, Icon, Inline, Link, Lozenge, ProgressBar, Spinner, Stack, Text, xcss } from '@forge/react';
+import { Box, Button, Heading, Icon, Inline, Link, Lozenge, ProgressBar, SectionMessage, Spinner, Stack, Text, xcss } from '@forge/react';
 
 export const SEVERITY_APPEARANCE = { high: 'removed', medium: 'moved', low: 'default' };
 export const STATUS_APPEARANCE = { decided: 'success', undecided: 'inprogress', superseded: 'default', rejected: 'removed' };
@@ -43,7 +43,7 @@ export const EvidenceQuote = ({ quote, source = null }) => (
           {source}
         </Text>
       ) : null}
-      <Text>“{quote}”</Text>
+      <Text>{`“${quote}”`}</Text>
     </Stack>
   </Box>
 );
@@ -120,3 +120,31 @@ export const RefreshNote = ({ refreshing, cachedAt = null, partial = false, fail
     </Inline>
   );
 };
+
+// UI Kit turns an exception in any render into an empty frame with nothing in forge logs. Catch it and
+// say so, so a bad intermediate state can never look like "still loading".
+export class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  componentDidCatch(error) {
+    console.error('[precedent] render error', error);
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <SectionMessage appearance="error" title="Precedent hit a display error">
+        <Stack space="space.100">
+          <Text>{String(this.state.error?.message || this.state.error)}</Text>
+          <Inline space="space.100">
+            <Button onClick={() => this.setState({ error: null })}>Try again</Button>
+          </Inline>
+        </Stack>
+      </SectionMessage>
+    );
+  }
+}

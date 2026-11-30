@@ -15,6 +15,7 @@ import {
   opPostPrecedentComment,
 } from './service.js';
 import { checkWorkItem, precedentCommentAdf } from './core/index.js';
+import { decisionCql } from './atlassian.js';
 import { saveAnalysis, loadAnalysis } from './cache.js';
 import { previewIssueCheck } from './fast.js';
 
@@ -119,6 +120,31 @@ export const handler = makeResolver({
   getSettings: async ({ payload, context }) => {
     const projectKey = resolveProjectKey({ projectKey: payload?.projectKey || context?.extension?.project?.key });
     return { projectKey, spaceKey: await spaceKeyFor(projectKey) };
+  },
+
+  // Settings validation: does this space exist for the current user, and how many decision pages would a
+  // scan find there? Read-only, uses the existing search:confluence scope and the scan's own CQL.
+  checkSpace: async ({ payload }) => {
+    const spaceKey = String(payload?.spaceKey || '').trim().toUpperCase();
+    if (!spaceKey) return { spaceKey: null, exists: true, decisionPages: null };
+    if (!/^[A-Z0-9~][A-Z0-9_~]{0,254}$/i.test(spaceKey)) return { spaceKey, exists: false, invalid: true, decisionPages: 0 };
+    const count = async (cql) => {
+      const q = new URLSearchParams({ cql, limit: '1' });
+      const res = await forgeClient().confluence(`/wiki/rest/api/content/search?${q}`, { headers: { Accept: 'application/json' } });
+      // CQL answers 400 for a space key that does not exist (or that this user cannot see).
+      if (res.status === 400) return 0;
+      if (!res.ok) return null;
+      const body = await res.json();
+      return typeof body.totalSize === 'number' ? body.totalSize : (body.results || []).length;
+    };
+    try {
+      const safeKey = spaceKey.replace(/"/g, '');
+      const [any, decisions] = await Promise.all([count(`space = "${safeKey}"`), count(decisionCql(safeKey))]);
+      // null = could not tell (Confluence unavailable, rate limit): the UI then lets the save through.
+      return { spaceKey, exists: any === null ? null : any > 0, decisionPages: decisions };
+    } catch (e) {
+      return { spaceKey, exists: null, decisionPages: null, error: e.message || String(e) };
+    }
   },
 
   setSpaceKey: async ({ payload, context }) => {

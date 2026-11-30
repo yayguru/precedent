@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import ForgeReconciler, { Box, Button, EmptyState, Heading, Inline, LoadingButton, Lozenge, SectionMessage, Spinner, Stack, Text, useProductContext, xcss } from '@forge/react';
 import { invoke, router } from '@forge/bridge';
-import { DecisionRef, EvidenceQuote, GRADE_APPEARANCE, RefreshNote, SECTION_APPEARANCE, SeverityLozenge, StatusLozenge, TYPE_LABEL, VERDICT_APPEARANCE } from './shared';
+import { DecisionRef, ErrorBoundary, EvidenceQuote, RefreshNote, timeAgo, SECTION_APPEARANCE, SeverityLozenge, StatusLozenge, TYPE_LABEL, VERDICT_APPEARANCE } from './shared';
 
 // The item's own verdict leads; the project score is context, so it sits in a footer and is labelled as such.
 const VERDICT_HEADLINE = {
@@ -28,44 +28,37 @@ const LEVEL = { cached: 1, preview: 2, full: 3 };
 const App = () => {
   const context = useProductContext();
   const issueKey = context?.extension?.issue?.key;
-  const [data, setData] = useState(null);
-  const [level, setLevel] = useState(0);
-  const [health, setHealth] = useState(null);
-  const [cachedAt, setCachedAt] = useState(null);
-  const [error, setError] = useState(null);
+  // One state object: each resolver answer is one render and one reconcile (UI Kit's legacy React root
+  // does not batch setState calls made after an await).
+  const [view, setView] = useState({ data: null, level: 0, health: null, cachedAt: null, error: null });
+  const { data, level, health, cachedAt, error } = view;
   const [posted, setPosted] = useState(false);
   const [posting, setPosting] = useState(false);
   const [postError, setPostError] = useState(null);
-  const best = useRef(0);
 
   useEffect(() => {
     if (!issueKey) return;
-    best.current = 0;
-    const accept = (/** @type {any} */ r, lvl) => {
-      if (!r || lvl <= best.current) return;
-      best.current = lvl;
-      setData(r);
-      setLevel(lvl);
-    };
+    let live = true;
+    const accept = (/** @type {any} */ r, lvl, extra = {}) =>
+      live &&
+      setView((v) => {
+        if (!r || lvl <= v.level) return { ...v, ...(extra.health && !v.health ? { health: extra.health } : {}) };
+        return { ...v, ...extra, data: r, level: lvl };
+      });
     // Fire all three at once: last scan from storage (~1 s), a single-item check with the same engine
-    // (~1-3 s), and the full project scan (10-15 s) that replaces both.
+    // (~1-3 s), and the full project scan that replaces both.
     invoke('getCachedIssueCheck', { issueKey })
-      .then((/** @type {any} */ r) => {
-        if (!r) return;
-        setHealth((h) => h || { ...r.health, projectKey: r.projectKey, cached: true });
-        setCachedAt(r.cachedAt);
-        accept(r, LEVEL.cached);
-      })
+      .then((/** @type {any} */ r) => r && accept(r, LEVEL.cached, { health: { ...r.health, projectKey: r.projectKey, cached: true, at: r.cachedAt }, cachedAt: r.cachedAt }))
       .catch(() => {});
     invoke('getIssuePreview', { issueKey })
       .then((/** @type {any} */ r) => accept(r, LEVEL.preview))
       .catch(() => {});
     invoke('getIssueCheck', { issueKey })
-      .then((/** @type {any} */ r) => {
-        setHealth({ ...r.health, projectKey: r.projectKey, cached: false });
-        accept(r, LEVEL.full);
-      })
-      .catch((e) => setError(e.message || String(e)));
+      .then((/** @type {any} */ r) => live && setView((v) => ({ ...v, data: r, level: LEVEL.full, health: { ...r.health, projectKey: r.projectKey, cached: false } })))
+      .catch((e) => live && setView((v) => ({ ...v, error: e.message || String(e) })));
+    return () => {
+      live = false;
+    };
   }, [issueKey]);
 
   const post = async () => {
@@ -87,7 +80,16 @@ const App = () => {
   };
 
   if (error && !data) return <SectionMessage appearance="error" title="Precedent could not load"><Text>{error}</Text></SectionMessage>;
-  if (!data) return <Spinner label="Checking this work item against team decisions" />;
+  if (!data)
+    return (
+      <Stack space="space.100">
+        <Inline space="space.100" alignBlock="center">
+          <Spinner size="small" label="Checking this work item" />
+          <Text weight="medium">Scanning decisions…</Text>
+        </Inline>
+        <Text size="small" color="color.text.subtle">Checking this work item against the decisions your team recorded in Confluence.</Text>
+      </Stack>
+    );
 
   const decisionById = Object.fromEntries((data.decisions || []).map((d) => [d.id, d]));
   const refreshing = level < LEVEL.full && !error;
@@ -127,11 +129,13 @@ const App = () => {
         <Heading as="h3" size="xsmall">Relevant decisions</Heading>
         {data.decisions.length ? (
           data.decisions.slice(0, 5).map((d) => (
-            <Inline key={d.id} space="space.100" alignBlock="center" shouldWrap>
-              <StatusLozenge status={d.status} />
-              <DecisionRef title={d.title} url={d.url} />
-              <Text size="small" color="color.text.subtlest">{d.how === 'explicit' ? 'linked' : `topic match ${Math.round(d.strength * 100)}%`}</Text>
-            </Inline>
+            <Stack key={d.id} space="space.050">
+              <Inline space="space.100" alignBlock="center" shouldWrap>
+                <StatusLozenge status={d.status} />
+                <DecisionRef title={d.title} url={d.url} />
+              </Inline>
+              <Text size="small" color="color.text.subtlest">{d.how === 'explicit' ? 'Linked from this work item' : `Topic match ${Math.round(d.strength * 100)}%`}</Text>
+            </Stack>
           ))
         ) : (
           <EmptyState header="No decision covers this work yet" description="Ask the Precedent agent in Rovo to draft a decision record, so the reasoning outlives the ticket." width="narrow" />
@@ -148,11 +152,10 @@ const App = () => {
       {health ? (
         <Box xcss={footerStyle}>
           <Inline space="space.100" alignBlock="center" spread="space-between" shouldWrap>
-            <Inline space="space.075" alignBlock="center" shouldWrap>
-              <Text size="small" color="color.text.subtlest">{`Project decision health ${health.score}/100`}</Text>
-              <Lozenge appearance={GRADE_APPEARANCE[health.grade] || 'default'}>{`grade ${health.grade}`}</Lozenge>
-              {health.cached ? <Text size="small" color="color.text.subtlest">(last scan)</Text> : null}
-            </Inline>
+            {/* One string: UI Kit drops whitespace and separators between sibling inline components. */}
+            <Text key={`health-${health.score}-${health.grade}-${health.cached ? 'c' : 'f'}`} size="small" color="color.text.subtlest">
+              {`Project decision health ${health.score}/100 · grade ${health.grade} · ${health.cached ? `last scan${health.at ? `, ${timeAgo(health.at)}` : ''}` : 'just scanned'}`}
+            </Text>
             <Button appearance="subtle" spacing="compact" onClick={openProject}>View project</Button>
           </Inline>
         </Box>
@@ -161,8 +164,10 @@ const App = () => {
   );
 };
 
+// No React.StrictMode: in a development React build it runs every effect twice (six resolver calls,
+// two full project scans) for one panel open.
 ForgeReconciler.render(
-  <React.StrictMode>
+  <ErrorBoundary>
     <App />
-  </React.StrictMode>
+  </ErrorBoundary>
 );
