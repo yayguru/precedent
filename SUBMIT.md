@@ -72,6 +72,8 @@ atlassian-forge, forge-ui-kit, rovo, rovo-agents, rovo-mcp, mcp, teamwork-graph,
 ## Video demo link
 `<<OPDE: public YouTube URL, under 5 minutes>>`, script in DEMO-VIDEO.md
 
+Backup copy (GitHub Pages — not accepted as the Devpost video field): https://yayguru.github.io/precedent/demo.mp4
+
 ## Submission questions
 
 - **Category:** Apps for Software Teams
