@@ -1,5 +1,5 @@
 // Forge entry points: UI resolver + Rovo actions (also exposed as MCP tools via rovo:mcp).
-import Resolver from '@forge/resolver';
+import { makeResolver } from '@forge/resolver';
 import api, { assumeTrustedRoute } from '@forge/api';
 import { kvs } from '@forge/kvs';
 import {
@@ -46,45 +46,46 @@ async function spaceKeyFor(projectKey) {
 }
 
 // ---------- UI resolvers ---------------------------------------------------------------
-const resolver = new Resolver();
+// Named makeResolver export: Forge webpack wraps @forge/resolver as a CJS namespace
+// { default, makeResolver } and a default import used as a constructor throws
+// "out_namespaceObject is not a constructor" at module load, taking Rovo actions down too.
+export const handler = makeResolver({
+  getProjectAnalysis: async ({ payload, context }) => {
+    const projectKey = resolveProjectKey({ projectKey: payload?.projectKey || context?.extension?.project?.key });
+    const spaceKey = await spaceKeyFor(projectKey);
+    const analysis = await analyseProject(forgeClient(), { projectKey, spaceKey, cloudId: cloudIdFrom(context), siteUrl: context?.siteUrl || '' });
+    return { projectKey, spaceKey, ...serialise(analysis) };
+  },
 
-resolver.define('getProjectAnalysis', async ({ payload, context }) => {
-  const projectKey = resolveProjectKey({ projectKey: payload?.projectKey || context?.extension?.project?.key });
-  const spaceKey = await spaceKeyFor(projectKey);
-  const analysis = await analyseProject(forgeClient(), { projectKey, spaceKey, cloudId: cloudIdFrom(context), siteUrl: context?.siteUrl || '' });
-  return { projectKey, spaceKey, ...serialise(analysis) };
+  getIssueCheck: async ({ payload, context }) => {
+    const issueKey = resolveIssueKey({ issueKey: payload?.issueKey || context?.extension?.issue?.key });
+    const projectKey = resolveProjectKey({ issueKey });
+    const spaceKey = await spaceKeyFor(projectKey);
+    const analysis = await analyseProject(forgeClient(), { projectKey, spaceKey, cloudId: cloudIdFrom(context), siteUrl: context?.siteUrl || '' });
+    return { ...checkWorkItem(analysis, issueKey), health: analysis.health, commentPreview: precedentCommentAdf(analysis, issueKey) };
+  },
+
+  postComment: async ({ payload, context }) => {
+    const issueKey = resolveIssueKey({ issueKey: payload?.issueKey || context?.extension?.issue?.key });
+    const projectKey = resolveProjectKey({ issueKey });
+    const r = await opPostPrecedentComment(forgeClient(), { projectKey, issueKey, spaceKey: await spaceKeyFor(projectKey), cloudId: cloudIdFrom(context) });
+    return r.data;
+  },
+
+  getSettings: async ({ payload, context }) => {
+    const projectKey = resolveProjectKey({ projectKey: payload?.projectKey || context?.extension?.project?.key });
+    return { projectKey, spaceKey: await spaceKeyFor(projectKey) };
+  },
+
+  setSpaceKey: async ({ payload, context }) => {
+    const projectKey = resolveProjectKey({ projectKey: payload?.projectKey || context?.extension?.project?.key });
+    const spaceKey = String(payload?.spaceKey || '').trim().toUpperCase();
+    if (spaceKey && !/^[A-Z0-9~][A-Z0-9_~]{0,254}$/i.test(spaceKey)) throw new UserError('Invalid Confluence space key');
+    if (spaceKey) await kvs.set(`space:${projectKey}`, spaceKey);
+    else await kvs.delete(`space:${projectKey}`);
+    return { projectKey, spaceKey: spaceKey || null };
+  },
 });
-
-resolver.define('getIssueCheck', async ({ payload, context }) => {
-  const issueKey = resolveIssueKey({ issueKey: payload?.issueKey || context?.extension?.issue?.key });
-  const projectKey = resolveProjectKey({ issueKey });
-  const spaceKey = await spaceKeyFor(projectKey);
-  const analysis = await analyseProject(forgeClient(), { projectKey, spaceKey, cloudId: cloudIdFrom(context), siteUrl: context?.siteUrl || '' });
-  return { ...checkWorkItem(analysis, issueKey), health: analysis.health, commentPreview: precedentCommentAdf(analysis, issueKey) };
-});
-
-resolver.define('postComment', async ({ payload, context }) => {
-  const issueKey = resolveIssueKey({ issueKey: payload?.issueKey || context?.extension?.issue?.key });
-  const projectKey = resolveProjectKey({ issueKey });
-  const r = await opPostPrecedentComment(forgeClient(), { projectKey, issueKey, spaceKey: await spaceKeyFor(projectKey), cloudId: cloudIdFrom(context) });
-  return r.data;
-});
-
-resolver.define('getSettings', async ({ payload, context }) => {
-  const projectKey = resolveProjectKey({ projectKey: payload?.projectKey || context?.extension?.project?.key });
-  return { projectKey, spaceKey: await spaceKeyFor(projectKey) };
-});
-
-resolver.define('setSpaceKey', async ({ payload, context }) => {
-  const projectKey = resolveProjectKey({ projectKey: payload?.projectKey || context?.extension?.project?.key });
-  const spaceKey = String(payload?.spaceKey || '').trim().toUpperCase();
-  if (spaceKey && !/^[A-Z0-9~][A-Z0-9_~]{0,254}$/i.test(spaceKey)) throw new UserError('Invalid Confluence space key');
-  if (spaceKey) await kvs.set(`space:${projectKey}`, spaceKey);
-  else await kvs.delete(`space:${projectKey}`);
-  return { projectKey, spaceKey: spaceKey || null };
-});
-
-export const handler = resolver.getDefinitions();
 
 // ---------- Rovo actions / MCP tools -----------------------------------------------------
 async function runAction(op, payload, context, needsIssue = false) {
