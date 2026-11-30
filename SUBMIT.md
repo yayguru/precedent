@@ -1,7 +1,7 @@
 # Devpost submission: Codegeist 2026
 
 Form: https://codegeist2026.devpost.com/ → "Enter a submission". Deadline **22 Dec 2026, 12:00 PST = 21:00 Madrid**.
-Fields below are copy-paste ready. `<<OPDE>>` marks values that only exist after OPDE's own steps (Forge deploy, video upload).
+Fields below are copy-paste ready. The Forge app is deployed and shareable; `<<OPDE>>` now only marks the video URL and personal eligibility checkboxes.
 
 ## Project overview
 
@@ -66,7 +66,8 @@ atlassian-forge, forge-ui-kit, rovo, rovo-agents, rovo-mcp, mcp, teamwork-graph,
 ## "Try it out" links
 - Live demo: https://yayguru.github.io/precedent/
 - Source: https://github.com/yayguru/precedent
-- Installation link (judges): `<<OPDE: forge distribution link after deploy>>`
+- Installation link (judges): https://developer.atlassian.com/console/install/7c9fc692-f084-4e75-a791-6b850ea939ef?signature=AYABeOEROBO10SrTHnlYYvy0kPIAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucB%2FlFAgcv8QL07njyx7kIvGAAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDOhnk%2Bff2ATLJuP1ywIBEIA7RPHQ0g4WVgKv4zSLjTxKGqU0Jxhd1Lqq2UcpfQsoC49pg0g4vpDBZ2Vfs5fVhKQ5J4WiVQtyLKIvBcYAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgF68ej8sfIs61VRGCXDVSKXAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMhbZ6UpGfH2wGMb8qAgEQgDsfdAQpOTCmuQC9zX8mBHOHh74AYGa3K2bkrydRZDRn40Fd%2FgMqWZjipiFJBChE28lS7nRG5cdEhpcHiQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAUE5Mo53odvPPgNqbgtTIlsAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAyYm%2FfSw55RbJ3ax54CARCAO5k5yTsik2iEmlhHDci3MjXkTDno9oW5V1mI0YMhXFF88MG4wjgY9mJVEqAcy%2FrrvBmE5OTbblAdSyVVAgAAAAAMAAAQAAAAAAAAAAAAAAAAAFMfn4j1TtkwFH9EY2l7Mjv%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADLXDz42WA5L7LavOGMEklNksdUB7qbCw1souyuuzLH9YGyuKlIadbkENp7iqXuzcGoIBIEMGag92gvjD%2Fd9qYzOk%2BU%3D
+- App ID: `ari:cloud:ecosystem::app/7c9fc692-f084-4e75-a791-6b850ea939ef`
 
 ## Video demo link
 `<<OPDE: public YouTube URL, under 5 minutes>>`, script in DEMO-VIDEO.md
@@ -82,11 +83,11 @@ atlassian-forge, forge-ui-kit, rovo, rovo-agents, rovo-mcp, mcp, teamwork-graph,
 - **Explain how your project meets the main technology requirement:**
   Precedent is a Forge app (manifest.yml with `jira:projectPage`, `jira:issuePanel`, `rovo:agent`, 5 `action` modules, `rovo:mcp`, and 6 Forge functions on the nodejs24.x runtime). It integrates Jira (JQL search, remote links, comments), Confluence (CQL search, ADF page bodies), Rovo (agent + MCP tools) and the Teamwork Graph API (curated query for linked pull requests). It's installed via a Forge installation link.
 - **Installation instructions for judges:**
-  1. Open the installation link and install on a site that has Jira (and Confluence for decisions; Rovo for the agent).
+  1. Open the installation link and install on **both Jira and Confluence** (the link is scoped to those two apps). Rovo is needed for the agent.
   2. Optional sample data: run `node scripts/seed-site.mjs` from the repo with your own site/API token in `.env.seed`, or label any existing Confluence ADR page `adr`.
   3. In a Jira project choose **Apps → Precedent** for the project page; open any work item for the **Precedent** panel.
-  4. In Rovo chat pick the **Precedent** agent: "What did we decide about the event bus?" / "Check NWP-101".
-  5. MCP: in Rovo Studio → Create agent → Tools → Connected apps → Precedent; or enable the tools for external clients in Atlassian Administration and connect to `https://mcp.atlassian.com/forge/<appId>`.
+  4. In Rovo chat pick the **Precedent** agent: "What did we decide about the event bus?" / "Check NWP-1" (after `seed-site.mjs` on a new project the MongoDB ledger ticket is NWP-1; the offline demo uses NWP-101).
+  5. MCP: in Rovo Studio → Create agent → Tools → Connected apps → Precedent; or enable the tools for external clients in Atlassian Administration and connect to `https://mcp.atlassian.com/forge/7c9fc692-f084-4e75-a791-6b850ea939ef`.
 - **Testing:** `npm ci && npm test && npm run check` (no credentials needed).
 - **Country of residence / team / eligibility checkboxes:** `<<OPDE fills: Spain, individual>>`
 - **Marketplace bonus:** not claimed (needs a Marketplace vendor account; optional later).

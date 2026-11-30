@@ -3,3 +3,6 @@ node_modules/
 !.env.seed.example
 *.log
 .DS_Store
+
+# Local Atlassian credentials — never commit
+.atlassian-token

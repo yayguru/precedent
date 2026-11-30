@@ -19,7 +19,8 @@ modules:
   rovo:agent:
     - key: precedent-agent
       name: Precedent
-      description: Remembers what your team already decided and flags work that drifts from it.
+      description: Remembers what your team already decided and flags work that drifts
+        from it.
       icon: resource:static-assets;icon.svg
       prompt: resource:agent-prompt;agent.md
       conversationStarters:
@@ -49,41 +50,47 @@ modules:
       function: find-precedent-fn
       actionVerb: GET
       description: >
-        Search recorded team decisions (Confluence ADRs, DACI pages, decision macros) for a topic.
-        Returns status, chosen option, ruled-out options, owner and link. Use for "what did we decide
-        about X" or before proposing a technology or approach.
+        Search recorded team decisions (Confluence ADRs, DACI pages, decision
+        macros) for a topic. Returns status, chosen option, ruled-out options,
+        owner and link. Use for "what did we decide about X" or before proposing
+        a technology or approach.
       inputs:
         query:
           title: Question or topic
           type: string
           required: true
-          description: Free-text topic, e.g. "event bus for refunds" or "public API style". May include a work item key.
+          description: Free-text topic, e.g. "event bus for refunds" or "public API
+            style". May include a work item key.
         projectKey:
           title: Jira project key
           type: string
           required: false
-          description: Jira project whose work is used for context, e.g. NWP. Defaults to the current project.
+          description: Jira project whose work is used for context, e.g. NWP. Defaults to
+            the current project.
     - key: check-work-item
       name: Check work item against decisions
       function: check-work-item-fn
       actionVerb: GET
       description: >
-        Check a Jira work item against recorded decisions. Returns a verdict (aligned, at-risk, conflict,
-        unanchored), related decisions, and findings with evidence: contradiction, superseded basis,
-        building before deciding, or re-arguing.
+        Check a Jira work item against recorded decisions. Returns a verdict
+        (aligned, at-risk, conflict, unanchored), related decisions, and
+        findings with evidence: contradiction, superseded basis, building before
+        deciding, or re-arguing.
       inputs:
         issueKey:
           title: Work item key
           type: string
           required: false
-          description: Jira work item key such as NWP-101. Defaults to the work item being viewed.
+          description: Jira work item key such as NWP-101. Defaults to the work item being
+            viewed.
     - key: decision-health
       name: Decision health report
       function: decision-health-fn
       actionVerb: GET
       description: >
-        Summarise decision health for a Jira project: a 0-100 score, how much active work is anchored
-        to a decision, decisions by status, and the most important drift findings.
+        Summarise decision health for a Jira project: a 0-100 score, how much
+        active work is anchored to a decision, decisions by status, and the most
+        important drift findings.
       inputs:
         projectKey:
           title: Jira project key
@@ -95,8 +102,9 @@ modules:
       function: draft-record-fn
       actionVerb: GET
       description: >
-        Draft a decision record (ADR) in markdown for a topic, prefilled with related work items and any
-        prior precedent it would supersede. Returns text only; nothing is written.
+        Draft a decision record (ADR) in markdown for a topic, prefilled with
+        related work items and any prior precedent it would supersede. Returns
+        text only; nothing is written.
       inputs:
         topic:
           title: Decision topic
@@ -118,14 +126,16 @@ modules:
       function: post-comment-fn
       actionVerb: CREATE
       description: >
-        Post a comment on a Jira work item that cites the relevant decisions and any drift findings,
-        so the reasoning is visible to everyone on the ticket. Only use when the user asks to post or share.
+        Post a comment on a Jira work item that cites the relevant decisions and
+        any drift findings, so the reasoning is visible to everyone on the
+        ticket. Only use when the user asks to post or share.
       inputs:
         issueKey:
           title: Work item key
           type: string
           required: false
-          description: Jira work item key such as NWP-101. Defaults to the work item being viewed.
+          description: Jira work item key such as NWP-101. Defaults to the work item being
+            viewed.
 
   function:
     - key: resolver
@@ -166,7 +176,7 @@ app:
     name: nodejs24.x
     memoryMB: 512
     architecture: arm64
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/7c9fc692-f084-4e75-a791-6b850ea939ef
   compatibility:
     jira:
       required: true
