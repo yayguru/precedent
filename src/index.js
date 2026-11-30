@@ -25,9 +25,9 @@ function cloudIdFrom(context = {}) {
   return m ? m[1] : null;
 }
 
-/** Ids for the last-scan cache. accountId is preferred; cloudId/installContext keep it working if it is missing. */
+/** Ids for the last-scan cache. accountId is required; without it the cache is skipped. */
 function cacheIds(context, projectKey, spaceKey) {
-  return { accountId: context?.accountId, cloudId: cloudIdFrom(context), installContext: context?.installContext, projectKey, spaceKey };
+  return { accountId: context?.accountId, projectKey, spaceKey };
 }
 
 /** Client bound to the calling user (falls back to the app for background calls). */
@@ -56,8 +56,7 @@ async function spaceKeyFor(projectKey) {
 // Cache writes are best-effort: a storage hiccup must never fail the scan the user is waiting for.
 async function remember(ids, serialised) {
   try {
-    const ok = await saveAnalysis(kvs, ids, serialised);
-    if (ok && !ids.accountId) console.warn('[precedent] cache keyed without accountId');
+    await saveAnalysis(kvs, ids, serialised);
   } catch (e) {
     console.warn('[precedent] cache write skipped', e?.message || e);
   }
